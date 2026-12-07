@@ -852,7 +852,7 @@
             if (this.perm === 'granted' && !manual) return;
             try {
                 if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
-                    DeviceMotionEvent.requestPermission().then(function (st) { done(st); })['catch'](function () { done(window.isSecureContext === false ? 'insecure' : 'error'); });
+                    DeviceMotionEvent.requestPermission().then(function (st) { done(st); })['catch'](function (er) { self.err = er && (er.name || er.message) || '?'; done(window.isSecureContext === false ? 'insecure' : 'error'); });
                     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission()['catch'](function () { });
                     return;
                 }
@@ -860,16 +860,22 @@
             done(this.motionN ? 'granted' : (window.DeviceMotionEvent ? (window.isSecureContext === false ? 'insecure' : 'nodata') : 'none'));
         },
         // ответ для кнопки в настройках
+        // техническая строка для отладки на телефоне: протокол, защищённость, API, ответ
+        diag: function () {
+            var ua = navigator.userAgent || '', api = window.DeviceMotionEvent ? (typeof DeviceMotionEvent.requestPermission === 'function' ? 'perm' : 'yes') : 'no';
+            return ' [' + location.protocol.replace(':', '') + ', secure=' + (window.isSecureContext === false ? 0 : 1) + ', api=' + api +
+                ', ' + (this.perm || '-') + (this.err ? ':' + this.err : '') + ', ev=' + (this.motionN || 0) + ', ' + (/Safari\//.test(ua) ? 'safari' : 'webview') + ']';
+        },
         report: function (st) {
             var self = this;
             if (st === 'granted') {
                 var n0 = this.motionN || 0;
                 setTimeout(function () {
-                    try { L().Noty.show(t((self.motionN || 0) > n0 ? 'wm_sensor_ok' : 'wm_sensor_none')); } catch (e) { }
+                    try { L().Noty.show(t((self.motionN || 0) > n0 ? 'wm_sensor_ok' : 'wm_sensor_none') + self.diag()); } catch (e) { }
                 }, 1200);
                 return;
             }
-            try { L().Noty.show(t(st === 'denied' ? 'wm_sensor_denied' : 'wm_sensor_none')); } catch (e) { }
+            try { L().Noty.show(t(st === 'denied' ? 'wm_sensor_denied' : 'wm_sensor_none') + this.diag()); } catch (e) { }
         },
         angle: function () {
             var a = 0;
