@@ -111,7 +111,7 @@
         wm_sensor_d: { ru: 'iPhone/iPad: нажмите и разрешите «Движение и ориентация». Потом наклоните телефон — снег и гирлянды поедут, потрясите — снег слетит', en: 'iPhone/iPad: tap and allow "Motion & Orientation". Then tilt the phone to slide snow and garlands, shake it to knock snow off', uk: 'iPhone/iPad: натисніть і дозвольте «Рух і орієнтація». Потім нахиліть телефон — сніг і гірлянди поїдуть, потрусіть — сніг злетить' },
         wm_sensor_ok: { ru: 'Сугроб: датчик работает — наклоните или потрясите телефон', en: 'Sugrob: sensor works — tilt or shake the phone', uk: 'Сугроб: датчик працює — нахиліть або потрусіть телефон' },
         wm_sensor_denied: { ru: 'Сугроб: доступ к движению запрещён. Разрешить: Настройки → Safari → «Движение и ориентация», затем перезагрузите страницу', en: 'Sugrob: motion access denied. Allow it in Settings → Safari → Motion & Orientation Access, then reload', uk: 'Сугроб: доступ до руху заборонено. Дозвольте: Параметри → Safari → «Рух і орієнтація», потім перезавантажте сторінку' },
-        wm_sensor_none: { ru: 'Сугроб: браузер не отдаёт датчик (страница открыта по http:// или в приложении без доступа). Откройте LAMPA по https:// в Safari. Пока можно трясти пальцем: быстро проведите влево-вправо-влево', en: 'Sugrob: the browser gives no sensor data (page over http:// or an app without access). Open LAMPA over https:// in Safari. Meanwhile swipe quickly left-right-left to shake', uk: 'Сугроб: браузер не віддає датчик (сторінка по http:// або застосунок без доступу). Відкрийте LAMPA по https:// у Safari. Поки можна трусити пальцем: швидко проведіть ліворуч-праворуч-ліворуч' },
+        wm_sensor_none: { ru: 'Сугроб: датчик движения здесь недоступен (так устроен iOS для страниц по http и для приложений). Всё работает пальцами: коснитесь экрана двумя пальцами — снег слетит; ведите двумя пальцами влево-вправо — наклон', en: 'Sugrob: no motion sensor here (iOS blocks it for http pages and apps). Use fingers: tap with two fingers to knock snow off, drag two fingers sideways to tilt', uk: 'Сугроб: датчик руху тут недоступний (так влаштовано iOS для сторінок по http і застосунків). Усе працює пальцями: торкніться двома пальцями — сніг злетить; ведіть двома пальцями вбік — нахил' },
         wm_remove: { ru: 'Удалить «Сугроб»', en: 'Remove Sugrob', uk: 'Видалити «Сугроб»' },
         wm_remove_d: { ru: 'В приложении для ПК тема встроена установщиком, поэтому её не видно в списке расширений. Эта кнопка выключает её полностью, вместе с заставкой. Вернуть: снова запустить install_sugrob.py', en: 'In the PC app the theme is built in by the installer, so it is not in the extensions list. This button turns it off completely, splash screen included. To bring it back, run install_sugrob.py again', uk: 'У застосунку для ПК тему вбудовано інсталятором, тому її не видно в списку розширень. Ця кнопка вимикає її повністю, разом із заставкою. Повернути: знову запустити install_sugrob.py' },
         wm_remove_q: { ru: 'Удалить «Сугроб» из LAMPA?', en: 'Remove Sugrob from LAMPA?', uk: 'Видалити «Сугроб» з LAMPA?' },
@@ -136,7 +136,7 @@
         wm_cards_d: { ru: 'Праздничное свечение вокруг выбранной карточки и пунктов меню', en: 'Festive glow around the focused card and menu items', uk: 'Святкове світіння навколо обраної картки та пунктів меню' },
         wm_aurora: { ru: 'Северное сияние', en: 'Northern lights', uk: 'Північне сяйво' },
         wm_motion: { ru: 'Реакция на тряску и наклон', en: 'React to shaking and tilting', uk: 'Реакція на трусіння та нахил' },
-        wm_motion_d: { ru: 'Телефон/планшет: потрясите — гирлянды качаются, снег слетает комьями; наклоните — снег сползает. Если браузер не даёт датчик, быстро проведите пальцем по экрану влево-вправо-влево. На ПК — потрясите окно', en: 'Phone/tablet: shake to swing garlands and knock snow off, tilt to slide it. If the browser blocks the sensor, swipe quickly left-right-left. On PC shake the window', uk: 'Телефон/планшет: потрусіть — гірлянди гойдаються, сніг злітає; нахиліть — сніг сповзає. Якщо браузер не дає датчик, швидко проведіть пальцем ліворуч-праворуч-ліворуч. На ПК — потрусіть вікно' },
+        wm_motion_d: { ru: 'Телефон/планшет: потрясите — гирлянды качаются, снег слетает комьями; наклоните — снег сползает. Где датчика нет (приложение, iPhone по http): коснитесь двумя пальцами — тряска, ведите двумя пальцами вбок — наклон. На ПК — потрясите окно', en: 'Phone/tablet: shake to swing garlands and knock snow off, tilt to slide it. Without a sensor (app, iPhone over http): tap with two fingers to shake, drag two fingers sideways to tilt. On PC shake the window', uk: 'Телефон/планшет: потрусіть — гірлянди гойдаються, сніг злітає; нахиліть — сніг сповзає. Де датчика немає (застосунок, iPhone по http): торкніться двома пальцями — трусіння, ведіть двома пальцями вбік — нахил. На ПК — потрусіть вікно' },
         wm_sweep: { ru: 'Смахивать снег резким взмахом курсора', en: 'Sweep snow with a quick cursor flick', uk: 'Змітати сніг різким помахом курсора' },
         wm_sled: { ru: 'Санки с подарками', en: 'Sled with presents', uk: 'Санчата з подарунками' },
         wm_gifts: { ru: 'Новогодние подарки', en: 'Presents', uk: 'Новорічні подарунки' },
@@ -172,7 +172,7 @@
         wm_gift_label: { ru: '🎁 Фильм на новогодний вечер', en: '🎁 A film for a holiday evening', uk: '🎁 Фільм на новорічний вечір' },
         wm_gift_open: { ru: 'Открыть фильм', en: 'Open the film', uk: 'Відкрити фільм' },
         wm_gift_next: { ru: 'Другой фильм', en: 'Another film', uk: 'Інший фільм' },
-        wm_shake_hint: { ru: 'Сугроб: браузер не даёт доступ к датчику движения (страница открыта по http). Чтобы стряхнуть снег, быстро проведите пальцем по экрану влево-вправо-влево', en: 'Sugrob: the browser blocks the motion sensor (page opened over http). To shake the snow off, swipe quickly left-right-left', uk: 'Сугроб: браузер не дає доступу до датчика руху (сторінку відкрито по http). Щоб струсити сніг, швидко проведіть пальцем ліворуч-праворуч-ліворуч' },
+        wm_shake_hint: { ru: 'Сугроб: датчик движения здесь недоступен. Вместо тряски коснитесь экрана двумя пальцами, а чтобы наклонить — ведите двумя пальцами влево или вправо', en: 'Sugrob: no motion sensor here. Instead of shaking, tap the screen with two fingers; to tilt, drag two fingers left or right', uk: 'Сугроб: датчик руху тут недоступний. Замість трусіння торкніться екрана двома пальцями, а щоб нахилити — ведіть двома пальцями ліворуч або праворуч' },
         wm_gift_btn: { ru: 'Открыть подарок', en: 'Open the present', uk: 'Відкрити подарунок' },
         wm_wish1: { ru: 'С наступающим Новым годом! Пусть он будет волшебным', en: 'Happy New Year! May it be magical', uk: 'З прийдешнім Новим роком! Нехай він буде чарівним' },
         wm_wish2: { ru: 'Тёплых вечеров и любимых фильмов в новом году!', en: 'Cozy evenings and favourite films in the new year!', uk: 'Теплих вечорів і улюблених фільмів у новому році!' },
@@ -821,10 +821,36 @@
             this.onMotion = function (e) { self.motion(e); };
             this.onMouse = function (e) { self.mouse(e); };
             this.onTouch = function () { self.askPermission(false); };
+            // без датчика (приложение, страница по http): два пальца заменяют телефон.
+            // Коснуться двумя пальцами — тряхнуть, вести двумя пальцами вбок — наклонить
+            var avgX = function (e) { var t = e.touches, x = 0; for (var i = 0; i < t.length; i++) x += t[i].clientX; return x / t.length; };
+            this.onT2s = function (e) {
+                if (!C.motion || !e.touches || e.touches.length < 2) return;
+                var x = avgX(e);
+                self.two = { x0: x, t: now(), moved: false };
+            };
+            this.onT2m = function (e) {
+                var g = self.two;
+                if (!g || !e.touches || e.touches.length < 2) return;
+                var dx = avgX(e) - g.x0;
+                if (Math.abs(dx) > 14) g.moved = true;
+                if (g.moved && !self.hasSensor) { self.tx = clamp(dx / (E.W * 0.3), -1, 1); self.fingerTilt = true; }
+            };
+            this.onT2e = function (e) {
+                var g = self.two;
+                if (!g || (e.touches && e.touches.length >= 2)) return;
+                self.two = null;
+                if (!g.moved && now() - g.t < 450) self.fingerShake(Math.random() < 0.5 ? -1 : 1);
+                if (self.fingerTilt) { self.fingerTilt = false; if (!self.hasSensor) self.tx = 0; }
+            };
             window.addEventListener('devicemotion', this.onMotion, false);
             window.addEventListener('mousemove', this.onMouse, true);
             window.addEventListener('touchend', this.onTouch, true);
             window.addEventListener('click', this.onTouch, true);
+            window.addEventListener('touchstart', this.onT2s, true);
+            window.addEventListener('touchmove', this.onT2m, true);
+            window.addEventListener('touchend', this.onT2e, true);
+            window.addEventListener('touchcancel', this.onT2e, true);
         },
         unbind: function () {
             if (!this.bound) return;
@@ -833,6 +859,11 @@
             window.removeEventListener('mousemove', this.onMouse, true);
             window.removeEventListener('touchend', this.onTouch, true);
             window.removeEventListener('click', this.onTouch, true);
+            window.removeEventListener('touchstart', this.onT2s, true);
+            window.removeEventListener('touchmove', this.onT2m, true);
+            window.removeEventListener('touchend', this.onT2e, true);
+            window.removeEventListener('touchcancel', this.onT2e, true);
+            this.two = null; this.fingerTilt = false;
             this.tx = 0; this.ty = 1; this.ax = 0; this.ay = 1; this.shake = 0; this.sx = null;
         },
         // iOS 13+: доступ к датчикам выдаётся только в ответ на касание. Спрашиваем при каждом касании,
