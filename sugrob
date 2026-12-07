@@ -10,6 +10,13 @@
     'use strict';
 
     if (window.winter_magic_2026_loaded) return;
+    // Метка установки: установщик для ПК подставляет сюда время установки.
+    // Если «Сугроб» удалили кнопкой в настройках после этой установки — не запускаемся вовсе.
+    var INSTALLED = +'__SUGROB_INST__' || 0;
+    try {
+        var removedAt = +(window.localStorage.getItem('sugrob_removed') || 0);
+        if (removedAt && removedAt > INSTALLED) return;
+    } catch (e) { }
     window.winter_magic_2026_loaded = true;
 
     var VERSION = '3.0.0';
@@ -100,6 +107,12 @@
     var LANG = {
         wm_title: { ru: 'Сугроб', en: 'Sugrob (snowdrift)', uk: 'Сугроб' },
         wm_enabled: { ru: 'Новогоднее оформление', en: 'Holiday theme', uk: 'Новорічне оформлення' },
+        wm_remove: { ru: 'Удалить «Сугроб»', en: 'Remove Sugrob', uk: 'Видалити «Сугроб»' },
+        wm_remove_d: { ru: 'В приложении для ПК тема встроена установщиком, поэтому её не видно в списке расширений. Эта кнопка выключает её полностью, вместе с заставкой. Вернуть: снова запустить install_sugrob.py', en: 'In the PC app the theme is built in by the installer, so it is not in the extensions list. This button turns it off completely, splash screen included. To bring it back, run install_sugrob.py again', uk: 'У застосунку для ПК тему вбудовано інсталятором, тому її не видно в списку розширень. Ця кнопка вимикає її повністю, разом із заставкою. Повернути: знову запустити install_sugrob.py' },
+        wm_remove_q: { ru: 'Удалить «Сугроб» из LAMPA?', en: 'Remove Sugrob from LAMPA?', uk: 'Видалити «Сугроб» з LAMPA?' },
+        wm_remove_yes: { ru: 'Да, удалить', en: 'Yes, remove', uk: 'Так, видалити' },
+        wm_remove_no: { ru: 'Отмена', en: 'Cancel', uk: 'Скасувати' },
+        wm_removed: { ru: '«Сугроб» удалён. Вернуть — снова запустить install_sugrob.py', en: 'Sugrob removed. To bring it back, run install_sugrob.py again', uk: '«Сугроб» видалено. Повернути — знову запустити install_sugrob.py' },
         wm_enabled_d: { ru: 'Включить или выключить всё оформление целиком', en: 'Turn the whole theme on or off', uk: 'Увімкнути або вимкнути все оформлення' },
         wm_perf: { ru: 'Производительность', en: 'Performance', uk: 'Продуктивність' },
         wm_perf_d: { ru: 'Экономный режим для слабых ТВ-приставок', en: 'Economy mode for weak TV boxes', uk: 'Економний режим для слабких ТВ-приставок' },
@@ -966,7 +979,7 @@
 
     var SEG = 14;
     var Caps = {
-        list: [], timer: 0, seq: 0, focus: null, base: 0, headB: 0,
+        list: [], timer: 0, seq: 0, focus: null, base: 0.32, headB: 0,
         selCards: '.card__view',
         selPosters: '.full-start__poster, .full-start-new__poster',
         collect: function () {
@@ -1037,6 +1050,8 @@
                 if (s && s.querySelector('img') && s.offsetWidth > 80 && !(s.closest && s.closest('.head, .menu, .settings, .selectbox, .modal'))) f = s;
             }
             this.focus = f && f.__wm && f.__wm.seq === this.seq ? f.__wm : null;
+            // для пульта: последняя карточка в фокусе и где она была
+            if (this.focus) this.lastFoc = { e: this.focus, x: this.focus.x, y: this.focus.y, t: now() };
         },
         top: function (e, f) {
             // высота снега над верхним краем в точке f (0..1)
@@ -1044,7 +1059,7 @@
             var a = e.segs[i], b = e.segs[Math.min(SEG - 1, i + 1)];
             return lerp(a, b, k) * this.maxH(e);
         },
-        maxH: function (e) { return Math.max(9, Math.min(34 * E.U, e.w * 0.17)); },
+        maxH: function (e) { return Math.max(10, Math.min(42 * E.U, e.w * 0.2)); },
         // попадание в снег на карточке
         hitCap: function (x, y) {
             var U = E.U;
@@ -1079,7 +1094,7 @@
         },
         update: function (dt) {
             if (!C.accum && C.garland === 'off') { this.list.length = 0; this.focus = null; return; }
-            var rate = Accum.rate() * 1.15, U = E.U, k;
+            var rate = Accum.rate() * 1.6, U = E.U, k;
             // столько снега лежит на карточках, которых ещё никто не трогал
             this.base = Math.min(1, this.base + rate * dt * 0.9);
             this.timer -= dt;
@@ -1093,7 +1108,7 @@
                     en.vx = en.vx * 0.5 + (r.left - en.x) * idt * 0.5;
                     en.x = r.left; en.y = r.top; en.w = r.width;
                 }
-                if (Math.random() < dt * 4) this.findFocus();
+                this.findFocus();
             }
             var lean = Motion.ax, sh = Motion.shake, sweep = Motion.mouseActive();
             for (var i = 0; i < this.list.length; i++) {
@@ -1151,13 +1166,46 @@
         },
         maxSnow: function () { var b = this.richest(); return b ? this.avg(b) : 0; },
         // смена экрана: снег с постеров обваливается комьями и падает вниз, на новую страницу
-        avalanche: function () {
+        pressed: null, pressT: 0, pressPos: null,
+        pressAt: function (x, y) {
+            for (var i = 0; i < this.list.length; i++) {
+                var e = this.list[i];
+                if (x >= e.x && x <= e.x + e.w && y >= e.y - 20 * E.U && y <= e.y + e.w * 1.6) { this.pressed = e; this.pressT = now(); this.pressPos = { x: e.x, y: e.y }; return; }
+            }
+        },
+        // весь снег с постера взрывается россыпью комочков и сыплется на страницу фильма
+        explode: function (e) {
+            var U = E.U, eco = perfLevel === 'eco', mh = this.maxH(e), k;
+            var amount = Math.max(0.6, this.avg(e)), N = Math.round((eco ? 26 : 70) * amount), P2 = eco ? 18 : 46;
+            for (k = 0; k < N; k++) {
+                var f = Math.random(), px = e.x + e.w * f, sv = e.segs[Math.min(SEG - 1, Math.round(f * (SEG - 1)))];
+                var py = e.y - Math.max(0.3, sv) * mh * rnd(0.2, 0.8);
+                // веером вверх и в стороны, потом медленно оседает на страницу фильма
+                var vx = (f - 0.5) * rnd(600, 1300) * U + rnd(-160, 160) * U, vy = -rnd(220, 560) * U;
+                var r = rnd(4.5, 10.5) * U * (0.75 + amount * 0.4);
+                var q = Parts.clump(px, py, vx, vy, r, e, true);
+                if (q) { q.g = rnd(620, 820) * U; q.drag = rnd(0.7, 1.1); q.max = 8; }
+            }
+            for (k = 0; k < P2; k++) {
+                var fx = Math.random(), pu = Parts.puff(e.x + e.w * fx, e.y - rnd(0, mh * 0.6), (fx - 0.5) * rnd(300, 800) * U, -rnd(200, 600) * U, rnd(2.2, 4.8) * U);
+                if (pu) { pu.max = rnd(1.2, 2.2); pu.drag = 1.2; pu.g = 220 * U; }
+            }
+            for (k = 0; k < SEG; k++) e.segs[k] = 0;
+            Sound.crunch(3);
+        },
+        avalanche: function (comp) {
             var U = E.U, eco = perfLevel === 'eco', B = eco ? 30 : 90, budget = B, main = this.focus;
+            // постер, на который нажали (он уже мог уйти из списка — новая страница открылась раньше)
+            if (this.pressed && now() - this.pressT < 2500) { main = this.pressed; main.x = this.pressPos.x; main.y = this.pressPos.y; }
+            else if (this.lastFoc && now() - this.lastFoc.t < 4000) { main = this.lastFoc.e; main.x = this.lastFoc.x; main.y = this.lastFoc.y; }
+            this.pressed = null; this.lastFoc = null;
+            if (main && C.accum && comp === 'full' && main.y > -40 * U && main.y < E.H) this.explode(main);
             var order = this.list.slice();
             if (main) { var mi = order.indexOf(main); if (mi > 0) { order.splice(mi, 1); order.unshift(main); } }
             for (var i = 0; i < order.length; i++) {
                 var e = order[i], k, isMain = e === main;
-                var vis = e.a > 0.3 && e.x < E.W && e.x + e.w > 0 && e.y < E.H && e.y > 0;
+                var vis = isMain && e.a > 0.3 && e.x < E.W && e.x + e.w > 0 && e.y < E.H && e.y > 0;
+                if (isMain) { for (k = 0; k < SEG; k++) e.segs[k] = 0; continue; }
                 if (vis) {
                     var mh = this.maxH(e), step = isMain ? 1 : 3;
                     for (k = 0; k < SEG; k += step) {
@@ -1263,27 +1311,32 @@
                 var kk = k / (SEG - 1), tf = Math.min(1, Math.min(kk, 1 - kk) / 0.24), taper = 0.42 + 0.58 * tf * tf * (3 - 2 * tf);
                 pts.push(xs + xw * k / (SEG - 1), y - s[k] * mh * bump * taper);
             }
+            // высота верхнего края в точке x: плавный надув по сегментам + мелкая рыхлость
+            var stp = (perfLevel === 'eco' ? 9 : 4.5) * U, xe = x0 + w;
+            var topAt = function (x) {
+                var fk = clamp((x - xs) / xw, 0, 1) * (SEG - 1), i0 = Math.floor(fk), i1 = Math.min(SEG - 1, i0 + 1), t0 = fk - i0;
+                t0 = t0 * t0 * (3 - 2 * t0);
+                var yy = pts[i0 * 2 + 1] + (pts[i1 * 2 + 1] - pts[i0 * 2 + 1]) * t0;
+                var hn = hash(e.seed + Math.round(x / stp) * 1.73), hn2 = hash(e.seed * 1.3 + Math.round(x / (stp * 3)) * 2.11);
+                return yy + (hn - 0.5) * 1.6 * U + (hn2 - 0.5) * 2.4 * U * Math.min(1, avg * 1.5);
+            };
+            var tops = [];
+            for (var tx = xs; tx < xe - r0; tx += stp) tops.push(tx, topAt(tx));
+            tops.push(xe - r0, topAt(xe - r0));
             var path = function (dy) {
                 c.beginPath();
-                // левый край: округлый «наплыв», свисающий за угол
+                // левый край: снег сползает за угол
                 c.moveTo(x0 + r0 * 0.9, yb + 1.5 * U + dy);
-                c.bezierCurveTo(x0 - r0 * 0.35, yb + dy, x0 - r0 * 0.5, y - hL * 0.55 + dy, xs, pts[1] + dy);
-                for (var j = 0; j < SEG - 1; j++) {
-                    var mx = (pts[j * 2] + pts[j * 2 + 2]) / 2, my = (pts[j * 2 + 1] + pts[j * 2 + 3]) / 2;
-                    c.quadraticCurveTo(pts[j * 2], pts[j * 2 + 1] + dy, mx, my + dy);
-                }
-                var xe = x0 + w;
-                c.quadraticCurveTo(pts[(SEG - 1) * 2], pts[(SEG - 1) * 2 + 1] + dy, xe - r0, pts[(SEG - 1) * 2 + 1] + dy);
+                c.bezierCurveTo(x0 - r0 * 0.35, yb + dy, x0 - r0 * 0.5, y - hL * 0.55 + dy, tops[0], tops[1] + dy);
+                for (var j = 2; j < tops.length; j += 2) c.lineTo(tops[j], tops[j + 1] + dy);
                 c.bezierCurveTo(xe + r0 * 0.5, y - hR * 0.55 + dy, xe + r0 * 0.35, yb + dy, xe - r0 * 0.9, yb + 1.5 * U + dy);
-                // нижняя кромка: неровные наплывы на лицевую сторону
-                var n = Math.max(5, Math.round(w / (17 * U)));
-                for (j = n - 1; j >= 0; j--) {
-                    var ax = xe - r0 * 0.9 - (w - r0 * 1.8) * (n - 1 - j) / n, bx = ax - (w - r0 * 1.8) / n;
-                    var fi = Math.min(SEG - 1, Math.round((bx + ax) / 2 - x0) / w * (SEG - 1) | 0);
-                    var hh = hash(e.seed + j * 3.1);
-                    var lip = s[fi] * (0.8 + hh * hh * hh * 9) * U;
-                    c.bezierCurveTo(ax - (ax - bx) * 0.2, yb + 1.5 * U + lip + dy, bx + (ax - bx) * 0.2, yb + 1.5 * U + lip + dy, bx, yb + 1.5 * U + dy);
+                // нижняя кромка: рыхлый край с редкими нависающими комочками
+                for (var bx = xe - r0 * 0.9; bx > x0 + r0 * 0.9; bx -= stp) {
+                    var fi = Math.min(SEG - 1, Math.max(0, Math.round((bx - x0) / w * (SEG - 1)))), hh = hash(e.seed + Math.round(bx / stp) * 3.1);
+                    var lip = s[fi] * (0.6 + hh * 1.8 + (hh > 0.93 ? (hh - 0.93) * 120 : 0)) * U;
+                    c.lineTo(bx, yb + 1.5 * U + lip + dy);
                 }
+                c.lineTo(x0 + r0 * 0.9, yb + 1.5 * U + dy);
                 c.closePath();
             };
             // мягкая тень на постере
@@ -1292,7 +1345,7 @@
             c.fill();
             path(0);
             var top = y - mh * 1.15;
-            c.fillStyle = lg(c, 0, top, 0, yb + 6 * U, [0, '#f9fbfd', 0.45, '#eef2f7', 0.75, '#d8e1ec', 1, '#a8b9cf']);
+            c.fillStyle = lg(c, 0, top, 0, yb + 6 * U, [0, '#fafcfe', 0.35, '#eef2f7', 0.7, '#dbe3ec', 0.9, '#bfccdc', 1, '#9fb0c6']);
             c.fill();
             // зерно: снег не гладкий пластик, а крупинки
             var gp = grainPattern(c);
@@ -1303,11 +1356,8 @@
             c.strokeStyle = 'rgba(255,255,255,0.55)';
             c.lineWidth = 1.3 * U;
             c.beginPath();
-            c.moveTo(pts[0], pts[1] + 1.6 * U);
-            for (k = 0; k < SEG - 1; k++) {
-                var mx2 = (pts[k * 2] + pts[k * 2 + 2]) / 2, my2 = (pts[k * 2 + 1] + pts[k * 2 + 3]) / 2;
-                c.quadraticCurveTo(pts[k * 2], pts[k * 2 + 1] + 1.6 * U, mx2, my2 + 1.6 * U);
-            }
+            c.moveTo(tops[0], tops[1] + 1.2 * U);
+            for (k = 2; k < tops.length; k += 2) c.lineTo(tops[k], tops[k + 1] + 1.2 * U);
             c.stroke();
             // голубоватая тень снизу, придаёт объём
             c.fillStyle = lg(c, 0, yb - 6 * U, 0, yb + 12 * U, [0, 'rgba(110,135,175,0)', 1, 'rgba(110,135,175,0.35)']);
@@ -1650,18 +1700,30 @@
             var p = this.get(); if (!p) return;
             p.on = true; p.type = 2; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = 0; p.max = rnd(0.6, 1.2);
             p.size = size; p.g = 160 * E.U; p.drag = 1.8;
+            return p;
         },
         // ком снега: падает с ускорением и остаётся там, куда упал (на постере ниже или в сугробе)
-        clump: function (x, y, vx, vy, r, src) {
-            if (this.nClump >= (perfLevel === 'eco' ? 30 : 90)) return;
+        clump: function (x, y, vx, vy, r, src, big) {
+            if (this.nClump >= (perfLevel === 'eco' ? 30 : 90) * (big ? 1.8 : 1)) return;
             var p = this.get(); if (!p) return;
             this.nClump++;
+            p.gen = 0;
             p.on = true; p.type = 4; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = 0; p.max = 6;
             p.size = r; p.g = 1100 * E.U; p.drag = 0.35; p.rot = rnd(0, PI2); p.vr = rnd(-5, 5); p.src = src || null;
+            return p;
         },
+        ledges: [], ledgeT: 0,
         land: function (p, py) {
             var gy = E.H - Accum.heightAt(p.x) - p.size * 0.3;
             if (p.y >= gy) { this.burst(p, null, 0); return true; }
+            // кнопки на странице фильма: первые комки разбиваются о них и разлетаются
+            if (!p.gen) {
+                var ls = this.ledges;
+                for (var li = 0; li < ls.length; li++) {
+                    var L2 = ls[li];
+                    if (p.x > L2.l && p.x < L2.r && py < L2.t && p.y >= L2.t) { p.y = L2.t; this.burst(p, null, 0, true); return true; }
+                }
+            }
             var cl = Caps.list;
             for (var i = 0; i < cl.length; i++) {
                 var e = cl[i];
@@ -1671,13 +1733,23 @@
             }
             return false;
         },
-        burst: function (p, e, f) {
+        burst: function (p, e, f, noPile) {
             var U = E.U;
             for (var i = 0; i < 3; i++) this.puff(p.x + rnd(-1, 1) * p.size, p.y, rnd(-60, 60) * U, -rnd(30, 90) * U, rnd(2, 3.5) * U);
+            // комок разбивается: крупный разлетается на несколько маленьких, они подпрыгивают и рассыпаются
+            if (!p.gen && p.size > 2.6 * U && perfLevel !== 'eco') {
+                var n = 2 + ((Math.random() * 2) | 0);
+                for (var c2 = 0; c2 < n; c2++) {
+                    var q = this.get(); if (!q) break;
+                    this.nClump++;
+                    q.on = true; q.type = 4; q.x = p.x + rnd(-1, 1) * p.size; q.y = p.y - p.size; q.vx = rnd(-160, 160) * U + p.vx * 0.3; q.vy = -rnd(120, 280) * U;
+                    q.life = 0; q.max = 3; q.size = p.size * rnd(0.35, 0.55); q.g = 1100 * U; q.drag = 0.4; q.rot = rnd(0, PI2); q.vr = rnd(-8, 8); q.src = p.src; q.gen = 1;
+                }
+            }
             if (e) {
                 var k = Math.round(f * (SEG - 1)), add = p.size / Caps.maxH(e) * 0.8;
                 for (var j = Math.max(0, k - 1); j <= Math.min(SEG - 1, k + 1); j++) e.segs[j] = Math.min(1, e.segs[j] + add * (j === k ? 1 : 0.5));
-            } else Accum.add(p.x, p.size / Accum.maxH() * 0.45);
+            } else if (!noPile) Accum.add(p.x, p.size / Accum.maxH() * 0.45);
         },
         smoke: function (x, y) {
             var p = this.get(); if (!p) return;
@@ -1686,6 +1758,17 @@
         },
         update: function (dt) {
             var pool = this.pool;
+            this.ledgeT -= dt;
+            if (this.ledgeT <= 0) {
+                this.ledgeT = 0.5; this.ledges.length = 0;
+                if (E.comp === 'full' && this.nClump > 0) {
+                    var bs = document.querySelectorAll('.activity--active .full-start-new__buttons > *, .activity--active .full-start__buttons > *');
+                    for (var bi = 0; bi < bs.length && this.ledges.length < 12; bi++) {
+                        var br = bs[bi].getBoundingClientRect();
+                        if (br.width > 20 && br.height > 20 && br.top > 0 && br.top < E.H) this.ledges.push({ l: br.left, r: br.right, t: br.top });
+                    }
+                }
+            }
             for (var i = 0; i < pool.length; i++) {
                 var p = pool[i];
                 if (!p.on) continue;
@@ -3996,6 +4079,8 @@
             };
             var isTouch = function (e) { return e.pointerType === 'touch' || (e.type && e.type.indexOf('touch') === 0); };
             h.down = function (e) {
+                // запоминаем, на какой постер нажали: при входе в фильм снег слетит именно с него
+                try { var pp = pt(e); Caps.pressAt(pp.x, pp.y); } catch (er) { }
                 try { if (self.down(e, isTouch(e))) self.ate = now(); } catch (er) { }
                 if (self.drag) { e.stopPropagation(); if (e.cancelable && e.type.indexOf('touch') === 0) e.preventDefault(); }
             };
@@ -4235,6 +4320,7 @@
 
     var lastSnow = null, lastPerfSetting = null;
     function applyConfig() {
+        if (E.dead) { teardown(); return; }
         readConfig();
         if (!C.enabled) { teardown(); return; }
         var wantPerf = C.perf === 'auto' ? autoPerf() : C.perf;
@@ -4292,6 +4378,15 @@
             });
         };
         trig('enabled', 'wm_enabled_d');
+        // кнопка удаления — только во встроенной версии для ПК (в Android/ТВ плагин удаляется из «Расширений»)
+        if (INSTALLED) {
+            S.addParam({
+                component: COMPONENT,
+                param: { name: NS + 'remove', type: 'button' },
+                field: { name: t('wm_remove'), description: t('wm_remove_d') },
+                onChange: function () { removeSelf(); }
+            });
+        }
         sel('perf', { auto: t('wm_auto'), eco: t('wm_eco'), std: t('wm_std'), max: t('wm_max') }, 'wm_perf_d');
         sel('snow', { off: t('wm_off'), low: t('wm_low'), medium: t('wm_medium'), high: t('wm_high'), blizzard: t('wm_blizzard') });
         trig('accum', 'wm_accum_d');
@@ -4348,7 +4443,7 @@
         }, 1000);
         try {
             L().Listener.follow('activity', function (e) {
-                if (e && e.type === 'start') { E.comp = e.component || currentComponent(); E.compTimer = 0.5; Gift.syncUI(); Caps.avalanche(); Convoy.on = false; }
+                if (e && e.type === 'start') { E.comp = e.component || currentComponent(); E.compTimer = 0.5; Gift.syncUI(); Caps.avalanche(E.comp); Convoy.on = false; }
             });
         } catch (e) { }
         // звук разрешается браузером только после действия пользователя
@@ -4388,6 +4483,29 @@
             },
             state: function () { return { built: E.built, running: E.running, perf: perfLevel, comp: E.comp, snow: Snow.list.length, accum: Accum.level, snowman: Snowman.balls.slice(), decor: Snowman.decor, loose: Loose.list.length, splats: Splat.list.length, roll: Roll.on ? Math.round(Roll.r) : 0, frost: Frost.state + ':' + Math.round(Frost.k * 100) + ':' + Math.round(Frost.idle), motionEvents: Motion.motionN || 0, base: Math.round(Caps.base * 100) / 100, clumps: Parts.nClump, penguins: Peng.list.length, gift: Gift.state, santa: Santa.on, sled: Sled.on, plow: Convoy.on, targets: Caps.list.length, mini: Mini.list.length, shake: Motion.shake }; }
         };
+    }
+
+    function removeSelf() {
+        var Lp = L(), done = function () {
+            try { window.localStorage.setItem('sugrob_removed', String(Date.now())); } catch (e) { }
+            try { teardown(); } catch (e) { }
+            try { if (Lp.SettingsApi.removeComponent) Lp.SettingsApi.removeComponent(COMPONENT); } catch (e) { }
+            try { Lp.Noty.show(t('wm_removed')); } catch (e) { }
+            try { E.dead = true; } catch (e) { }
+        };
+        var prev = '';
+        try { prev = Lp.Controller.enabled().name; } catch (e) { }
+        if (Lp && Lp.Select && Lp.Select.show) {
+            Lp.Select.show({
+                title: t('wm_remove_q'),
+                items: [{ title: t('wm_remove_yes'), yes: true }, { title: t('wm_remove_no') }],
+                onSelect: function (a) {
+                    try { Lp.Controller.toggle(prev || 'settings_component'); } catch (e) { }
+                    if (a && a.yes) done();
+                },
+                onBack: function () { try { Lp.Controller.toggle(prev || 'settings_component'); } catch (e) { } }
+            });
+        } else if (window.confirm(t('wm_remove_q'))) done();
     }
 
     var introTried = false;
