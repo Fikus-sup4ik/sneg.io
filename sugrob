@@ -107,6 +107,11 @@
     var LANG = {
         wm_title: { ru: 'Сугроб', en: 'Sugrob (snowdrift)', uk: 'Сугроб' },
         wm_enabled: { ru: 'Новогоднее оформление', en: 'Holiday theme', uk: 'Новорічне оформлення' },
+        wm_sensor: { ru: 'Включить датчик движения', en: 'Enable motion sensor', uk: 'Увімкнути датчик руху' },
+        wm_sensor_d: { ru: 'iPhone/iPad: нажмите и разрешите «Движение и ориентация». Потом наклоните телефон — снег и гирлянды поедут, потрясите — снег слетит', en: 'iPhone/iPad: tap and allow "Motion & Orientation". Then tilt the phone to slide snow and garlands, shake it to knock snow off', uk: 'iPhone/iPad: натисніть і дозвольте «Рух і орієнтація». Потім нахиліть телефон — сніг і гірлянди поїдуть, потрусіть — сніг злетить' },
+        wm_sensor_ok: { ru: 'Сугроб: датчик работает — наклоните или потрясите телефон', en: 'Sugrob: sensor works — tilt or shake the phone', uk: 'Сугроб: датчик працює — нахиліть або потрусіть телефон' },
+        wm_sensor_denied: { ru: 'Сугроб: доступ к движению запрещён. Разрешить: Настройки → Safari → «Движение и ориентация», затем перезагрузите страницу', en: 'Sugrob: motion access denied. Allow it in Settings → Safari → Motion & Orientation Access, then reload', uk: 'Сугроб: доступ до руху заборонено. Дозвольте: Параметри → Safari → «Рух і орієнтація», потім перезавантажте сторінку' },
+        wm_sensor_none: { ru: 'Сугроб: браузер не отдаёт датчик (страница открыта по http:// или в приложении без доступа). Откройте LAMPA по https:// в Safari. Пока можно трясти пальцем: быстро проведите влево-вправо-влево', en: 'Sugrob: the browser gives no sensor data (page over http:// or an app without access). Open LAMPA over https:// in Safari. Meanwhile swipe quickly left-right-left to shake', uk: 'Сугроб: браузер не віддає датчик (сторінка по http:// або застосунок без доступу). Відкрийте LAMPA по https:// у Safari. Поки можна трусити пальцем: швидко проведіть ліворуч-праворуч-ліворуч' },
         wm_remove: { ru: 'Удалить «Сугроб»', en: 'Remove Sugrob', uk: 'Видалити «Сугроб»' },
         wm_remove_d: { ru: 'В приложении для ПК тема встроена установщиком, поэтому её не видно в списке расширений. Эта кнопка выключает её полностью, вместе с заставкой. Вернуть: снова запустить install_sugrob.py', en: 'In the PC app the theme is built in by the installer, so it is not in the extensions list. This button turns it off completely, splash screen included. To bring it back, run install_sugrob.py again', uk: 'У застосунку для ПК тему вбудовано інсталятором, тому її не видно в списку розширень. Ця кнопка вимикає її повністю, разом із заставкою. Повернути: знову запустити install_sugrob.py' },
         wm_remove_q: { ru: 'Удалить «Сугроб» из LAMPA?', en: 'Remove Sugrob from LAMPA?', uk: 'Видалити «Сугроб» з LAMPA?' },
@@ -547,6 +552,7 @@
         E.gust *= Math.pow(0.6, dt);
         E.wind = (Math.sin(E.t * 0.05) * 14 + Math.sin(E.t * 0.23) * 7 + E.gust) * E.U;
 
+        E.dtLast = dt;
         Motion.update(dt);
         Snow.update(dt);
         Accum.update(dt);
@@ -573,6 +579,7 @@
         c.setTransform(E.scale, 0, 0, E.scale, 0, 0);
         c.clearRect(0, 0, E.W, E.H);
         Caps.draw(c);
+        Snow.drawStuck(c, E.dtLast || 0.016);
         Mini.draw(c);
         Peng.draw(c);
         Tree.draw(c);
@@ -653,8 +660,11 @@
         rescale: function (k) {
             for (var i = 0; i < this.list.length; i++) this.list[i].x *= k;
         },
+        stuck: [],
         update: function (dt) {
             var list = this.list, W = E.W, H = E.H, wind = E.wind;
+            // шапки на экране, на которые может лечь снег
+            var caps = (C.accum && C.snow !== 'off') ? Caps.list : null, hb = Caps.headB, nc = caps ? caps.length : 0;
             var tilt = Motion.ax, fall = clamp(Motion.ay, 0.25, 1), kick = Motion.bump, kx = Motion.kickX, U = E.U;
             var damp = Math.exp(-dt * 1.8);
             for (var i = 0; i < list.length; i++) {
@@ -665,6 +675,7 @@
                 }
                 if (f.kx) { f.kx *= damp; f.ky *= damp; if (Math.abs(f.kx) + Math.abs(f.ky) < 1) { f.kx = 0; f.ky = 0; } }
                 f.ph += f.sw * dt;
+                var py = f.y;
                 f.y += (f.vy * fall + (f.ky || 0)) * dt;
                 f.x += (wind * (0.4 + f.z) + Math.sin(f.ph) * f.amp + tilt * f.vy * 1.3 + (f.kx || 0)) * dt;
                 f.rot += f.vr * dt;
@@ -673,8 +684,39 @@
                 if (f.y > H - Accum.heightAt(f.x) + f.r) {
                     if (f.kind !== 2) Accum.add(f.x, 0.0025 * f.z);
                     this.reset(f, false);
+                    continue;
+                }
+                // снежинка долетела до снега на постере — ложится на него (дальние, мелкие, пролетают «за» постером)
+                if (nc && f.kind !== 2 && f.z > 0.12 && f.y > py) {
+                    for (var j = 0; j < nc; j++) {
+                        var e = caps[j];
+                        if (f.x < e.x || f.x > e.x + e.w || e.a < 0.5 || e.y < hb + 6 * U || e.y > H) continue;
+                        var fr = (f.x - e.x) / e.w, ty = e.y - Caps.surf(e, fr);
+                        if (py <= ty + f.r * 0.4 && f.y >= ty - f.r * 0.6) {
+                            Caps.land(e, fr, 0.03 * (0.4 + f.z));
+                            // крупинка ещё мгновение видна на снегу и оседает в него
+                            if (this.stuck.length < 80) this.stuck.push({ e: e, fr: fr, r: f.r * (f.kind === 1 ? 0.8 : 0.7), t: 0, life: rnd(0.6, 1.3) });
+                            this.reset(f, false);
+                            break;
+                        }
+                    }
                 }
             }
+        },
+        drawStuck: function (c, dt) {
+            var st = this.stuck;
+            if (!st.length) return;
+            var s0 = flakeSprite(0);
+            c.globalAlpha = 0.95;
+            for (var i = st.length - 1; i >= 0; i--) {
+                var p = st[i];
+                p.t += dt;
+                if (p.t > p.life || p.e.a < 0.5) { st.splice(i, 1); continue; }
+                // оседает: уменьшается и чуть утопает в слое, а не растворяется
+                var k = 1 - p.t / p.life, r = p.r * (0.45 + 0.55 * k), x = p.e.x + p.fr * p.e.w, y = p.e.y - Caps.surf(p.e, p.fr) + p.r * 0.5 * (1 - k);
+                c.drawImage(s0, x - r, y - r, r * 2, r * 2);
+            }
+            c.globalAlpha = 1;
         },
         draw: function (c) {
             var list = this.list;
@@ -778,10 +820,11 @@
             var self = this;
             this.onMotion = function (e) { self.motion(e); };
             this.onMouse = function (e) { self.mouse(e); };
-            this.onTouch = function () { self.askPermission(); };
+            this.onTouch = function () { self.askPermission(false); };
             window.addEventListener('devicemotion', this.onMotion, false);
             window.addEventListener('mousemove', this.onMouse, true);
             window.addEventListener('touchend', this.onTouch, true);
+            window.addEventListener('click', this.onTouch, true);
         },
         unbind: function () {
             if (!this.bound) return;
@@ -789,14 +832,44 @@
             window.removeEventListener('devicemotion', this.onMotion, false);
             window.removeEventListener('mousemove', this.onMouse, true);
             window.removeEventListener('touchend', this.onTouch, true);
+            window.removeEventListener('click', this.onTouch, true);
             this.tx = 0; this.ty = 1; this.ax = 0; this.ay = 1; this.shake = 0; this.sx = null;
         },
-        // iOS 13+: доступ к датчикам выдаётся только после касания
-        askPermission: function () {
-            window.removeEventListener('touchend', this.onTouch, true);
+        // iOS 13+: доступ к датчикам выдаётся только в ответ на касание. Спрашиваем при каждом касании,
+        // пока не получим ответ, — раньше спрашивали один раз, и если тот запрос сорвался, датчик молчал всегда
+        perm: '',
+        askPermission: function (manual) {
+            var self = this;
+            var done = function (st) {
+                self.perm = st;
+                if (st === 'granted' || st === 'denied') {
+                    window.removeEventListener('touchend', self.onTouch, true);
+                    window.removeEventListener('click', self.onTouch, true);
+                }
+                if (manual) self.report(st);
+            };
+            this.askedT = E.t;
+            if (this.perm === 'granted' && !manual) return;
             try {
-                if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission()['catch'](function () { });
+                if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    DeviceMotionEvent.requestPermission().then(function (st) { done(st); })['catch'](function () { done(window.isSecureContext === false ? 'insecure' : 'error'); });
+                    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission()['catch'](function () { });
+                    return;
+                }
             } catch (e) { }
+            done(this.motionN ? 'granted' : (window.DeviceMotionEvent ? (window.isSecureContext === false ? 'insecure' : 'nodata') : 'none'));
+        },
+        // ответ для кнопки в настройках
+        report: function (st) {
+            var self = this;
+            if (st === 'granted') {
+                var n0 = this.motionN || 0;
+                setTimeout(function () {
+                    try { L().Noty.show(t((self.motionN || 0) > n0 ? 'wm_sensor_ok' : 'wm_sensor_none')); } catch (e) { }
+                }, 1200);
+                return;
+            }
+            try { L().Noty.show(t(st === 'denied' ? 'wm_sensor_denied' : 'wm_sensor_none')); } catch (e) { }
         },
         angle: function () {
             var a = 0;
@@ -864,11 +937,9 @@
             this.ay += ((C.motion && this.hasSensor ? this.ty : 1) - this.ay) * k;
             this.shake *= Math.exp(-dt * 1.4);
             // браузер не дал датчик (страница по http) — один раз подсказать жест пальцем
-            if (!this.noticed && C.motion && E.t > 40 && !this.motionN && !window.electronAPI && (('ontouchstart' in window) || navigator.maxTouchPoints > 0)) {
+            if (!this.noticed && C.motion && !this.motionN && !window.electronAPI && this.askedT && E.t - this.askedT > 4 && this.perm !== 'denied' && (('ontouchstart' in window) || navigator.maxTouchPoints > 0)) {
                 this.noticed = true;
-                var seen = false;
-                try { seen = window.localStorage.getItem('wm_shake_hint') === '1'; window.localStorage.setItem('wm_shake_hint', '1'); } catch (e) { }
-                if (!seen) { try { L().Noty.show(t('wm_shake_hint')); } catch (e) { } }
+                try { L().Noty.show(t('wm_shake_hint')); } catch (e) { }
             }
             this.jingleT -= dt;
             if (this.bump > 0.35 && this.jingleT <= 0) { this.jingleT = 2.5; Sound.sleighBells(); }
@@ -1013,11 +1084,11 @@
                     if (ac && ac.className.indexOf('activity--active') < 0) continue;
                     var e = el.__wm;
                     if (!e) {
-                        e = el.__wm = { el: el, x: r.left, y: r.top, w: r.width, vx: 0, a: E.t < 2.5 ? 0 : 1, segs: [], seed: Math.random() * 100, kind: kind, mini: null, peng: null,
+                        e = el.__wm = { el: el, x: r.left, y: r.top, w: r.width, vx: 0, a: 1, segs: [], seed: Math.random() * 100, kind: kind, mini: null, peng: null,
                             sw: { a: 0, v: 0, w: 6, z: 0.1 }, jig: { a: 0, v: 0, w: 7, z: 0.16 } };
                         for (var k = 0; k < SEG; k++) e.segs.push(self.base * (0.8 + hash(e.seed + k) * 0.25));
                     }
-                    e.x = r.left; e.y = r.top; e.w = r.width;
+                    e.x = r.left; e.y = r.top; e.w = r.width; e.a = 1;
                     e.row1 = kind === 0 && (row ? row.contains(el) : (firstTop !== null && Math.abs(r.top - firstTop) < 14 * U));
                     e.seq = self.seq;
                     out.push(e);
@@ -1060,6 +1131,17 @@
             return lerp(a, b, k) * this.maxH(e);
         },
         maxH: function (e) { return Math.max(10, Math.min(42 * E.U, e.w * 0.2)); },
+        surf: function (e, f) {
+            var tf = Math.min(1, Math.min(f, 1 - f) / 0.24), taper = 0.42 + 0.58 * tf * tf * (3 - 2 * tf);
+            return this.top(e, f) * taper * 0.92;
+        },
+        // снежинка легла на шапку: снег прибавляется там, куда она упала, и чуть рядом
+        land: function (e, f, amt) {
+            var s = e.segs, p = clamp(f, 0, 1) * (SEG - 1), i = Math.round(p);
+            s[i] = Math.min(1, s[i] + amt);
+            if (i > 0) s[i - 1] = Math.min(1, s[i - 1] + amt * 0.45);
+            if (i < SEG - 1) s[i + 1] = Math.min(1, s[i + 1] + amt * 0.45);
+        },
         // попадание в снег на карточке
         hitCap: function (x, y) {
             var U = E.U;
@@ -1095,8 +1177,8 @@
         update: function (dt) {
             if (!C.accum && C.garland === 'off') { this.list.length = 0; this.focus = null; return; }
             var rate = Accum.rate() * 1.6, U = E.U, k;
-            // столько снега лежит на карточках, которых ещё никто не трогал
-            this.base = Math.min(1, this.base + rate * dt * 0.9);
+            // столько снега лежит на карточках, которых ещё никто не трогал: сколько намело на видимые
+            var visS = 0, visN = 0;
             this.timer -= dt;
             if (this.timer <= 0) { this.timer = P.sample; this.collect(); }
             else {
@@ -1105,6 +1187,7 @@
                 for (var j = 0; j < this.list.length; j++) {
                     var en = this.list[j], r = en.el.getBoundingClientRect();
                     if (!r.width) { en.a = 0; continue; }
+                    en.a = 1;
                     en.vx = en.vx * 0.5 + (r.left - en.x) * idt * 0.5;
                     en.x = r.left; en.y = r.top; en.w = r.width;
                 }
@@ -1113,23 +1196,49 @@
             var lean = Motion.ax, sh = Motion.shake, sweep = Motion.mouseActive();
             for (var i = 0; i < this.list.length; i++) {
                 var e = this.list[i], s = e.segs, mh = this.maxH(e);
-                e.a = clamp(e.a + dt * 2.5, 0, 1);
-                if (rate) for (k = 0; k < SEG; k++) s[k] = Math.min(1, s[k] + rate * dt * (0.7 + hash(e.seed + k * 3) * 0.6));
+                // основной снег приносят упавшие снежинки (Snow.update), здесь — только мелкая пороша
+                if (rate) for (k = 0; k < SEG; k++) s[k] = Math.min(1, s[k] + rate * dt * 0.3 * (0.7 + hash(e.seed + k * 3) * 0.6));
                 // сглаживание: снег не держится отвесными столбиками
+                // угол естественного откоса: снег — сыпучий, круче определённого склона не держится и осыпается
+                var rep2 = 0.14;
                 for (k = 1; k < SEG; k++) {
                     var d = s[k] - s[k - 1];
-                    if (Math.abs(d) > 0.25) { var m = (Math.abs(d) - 0.25) * 0.5 * Math.min(1, dt * 8) * (d > 0 ? 1 : -1); s[k] -= m; s[k - 1] += m; }
+                    if (Math.abs(d) > rep2) { var m = (Math.abs(d) - rep2) * 0.5 * Math.min(1, dt * 6) * (d > 0 ? 1 : -1); s[k] -= m; s[k - 1] += m; }
+                }
+                // края: толстый нависающий карниз иногда обламывается и падает комом
+                if (e.a > 0.9 && C.accum && e.y > 0 && e.y < E.H && e.x + e.w > 0 && e.x < E.W) {
+                    for (var ed = 0; ed < 2; ed++) {
+                        var ki = ed ? SEG - 1 : 0, ov = s[ki] - 0.5;
+                        if (ov > 0 && Math.random() < dt * ov * 0.06) {
+                            var brk = Math.min(s[ki], rnd(0.12, 0.25) + ov * 0.4);
+                            s[ki] -= brk; s[ed ? SEG - 2 : 1] *= 0.92;
+                            var ex2 = ed ? e.x + e.w + 2 * U : e.x - 2 * U;
+                            Parts.clump(ex2, e.y - s[ki] * mh, (ed ? 1 : -1) * rnd(10, 40) * U, rnd(-20, 20) * U, clamp(brk * mh * 0.6, 2.5 * U, 8 * U), e);
+                            for (var pz = 0; pz < 3; pz++) Parts.puff(ex2, e.y - s[ki] * mh, (ed ? 1 : -1) * rnd(10, 50) * U, rnd(-30, 10) * U, rnd(1.5, 2.6) * U);
+                        }
+                    }
                 }
                 // инерция: при прокрутке шапка чуть отстаёт и пружинит, с края сдувает снежную пыль
                 swing(e.jig, clamp(-e.vx * 0.00022, -0.45, 0.45), dt, 0);
                 var av = Math.abs(e.vx);
+                // инерция массы: при прокрутке снег отъезжает к заднему краю, при резкой — оттуда срывается
+                if (av > 250 && e.a > 0.9) {
+                    var fl2 = Math.min(0.5, (av - 250) / 4000) * dt * 3;
+                    if (e.vx > 0) { for (k = SEG - 1; k > 0; k--) { var t2 = s[k] * fl2; s[k] -= t2; s[k - 1] = Math.min(1, s[k - 1] + t2); } }
+                    else { for (k = 0; k < SEG - 1; k++) { var t3 = s[k] * fl2; s[k] -= t3; s[k + 1] = Math.min(1, s[k + 1] + t3); } }
+                    var tk = e.vx > 0 ? 0 : SEG - 1;
+                    if (av > 1400 && s[tk] > 0.35 && Math.random() < dt * av / 1500) {
+                        var bk = Math.min(s[tk], rnd(0.1, 0.2)); s[tk] -= bk;
+                        Parts.clump(e.x + (tk ? e.w : 0), e.y - s[tk] * mh, -e.vx * 0.15, -rnd(20, 80) * U, clamp(bk * mh * 0.6, 2.5 * U, 7 * U), e);
+                    }
+                }
                 if (av > 900 && e.a > 0.9 && Math.random() < dt * av / 900) {
                     var fe = e.vx > 0 ? 0 : 1, hh = this.top(e, fe);
                     if (hh > 4 * U) Parts.puff(e.x + e.w * fe, e.y - hh * 0.7, -e.vx * 0.12 + rnd(-20, 20) * U, -rnd(10, 50) * U, rnd(1.5, 2.6) * U);
                 }
                 // наклон: снег сползает к нижнему краю и падает
-                if (Math.abs(lean) > 0.3) {
-                    var flow = (Math.abs(lean) - 0.3) * dt * 1.6, dir = lean > 0 ? 1 : -1;
+                if (Math.abs(lean) > 0.2) {
+                    var flow = (Math.abs(lean) - 0.2) * dt * 1.9, dir = lean > 0 ? 1 : -1;
                     if (dir > 0) {
                         for (k = SEG - 1; k >= 0; k--) { var mv = s[k] * flow; s[k] -= mv; if (k < SEG - 1) s[k + 1] = Math.min(1, s[k + 1] + mv); else this.drop(e, 1, mv); }
                     } else {
@@ -1151,7 +1260,10 @@
                     }
                 }
                 swing(e.sw, Motion.hang() + Math.sin(E.t * 0.9 + e.seed) * 0.03, dt, -Motion.kickX);
+                if (!e.row1 && e.y > 0 && e.y < E.H && e.x + e.w > 0 && e.x < E.W) { visS += this.avg(e); visN++; }
             }
+            if (visN) this.base += (Math.min(1, visS / visN * 1.05) - this.base) * Math.min(1, dt * 0.6);
+            else this.base = Math.min(1, this.base + rate * dt * 0.5);
         },
         avg: function (e) { var sum = 0; for (var k = 0; k < SEG; k++) sum += e.segs[k]; return sum / SEG; },
         drape: function (e) {
@@ -1276,6 +1388,18 @@
                 if (this.focus && this.focus.kind === 0 && this.focus.a > 0.5) this.lights(c, this.focus, U, time, false);
             }
         },
+        // пороша: крупинки по верхнему краю, их число растёт с толщиной слоя
+        dust: function (c, e, U, avg) {
+            var n = Math.min(70, Math.round(e.w / (3.2 * U) * clamp(avg / 0.07, 0.15, 1))), s = e.segs, mh = this.maxH(e);
+            c.fillStyle = '#f4f8ff';
+            for (var i = 0; i < n; i++) {
+                var h1 = hash(e.seed + i * 1.37), h2 = hash(e.seed + i * 2.71 + 5), fx = h1;
+                var k = Math.min(SEG - 1, Math.floor(fx * SEG));
+                if (s[k] < h2 * 0.06) continue;
+                var r = (0.55 + h2 * 0.9) * U, y = e.y - s[k] * mh * 0.35 * h2 + r * 0.3;
+                c.fillRect(e.x + fx * e.w - r, y - r, r * 2, r * 1.6);
+            }
+        },
         // шапка слегка наклоняется по инерции, когда карточка едет
         cap: function (c, e, U, time) {
             var sk = e.jig ? -e.jig.a * 0.6 : 0;
@@ -1290,9 +1414,9 @@
             var s = e.segs, sum = 0, k;
             for (k = 0; k < SEG; k++) sum += s[k];
             var avg = sum / SEG;
-            // тонкий слой не рисуем полоской: шапка проявляется, когда снега уже достаточно
-            if (avg < 0.1) return;
-            c.globalAlpha *= clamp((avg - 0.1) / 0.14, 0, 1);
+            // тонкий слой — не прозрачная полоска, а отдельные налипшие крупинки, которые срастаются в корку
+            if (avg < 0.22) this.dust(c, e, U, avg);
+            if (avg < 0.07) return;
             if (e.rad === undefined) {
                 var cr = 0;
                 try { cr = parseFloat(window.getComputedStyle(e.el).borderTopLeftRadius) || 0; } catch (er) { }
@@ -1345,8 +1469,10 @@
             c.fill();
             path(0);
             var top = y - mh * 1.15;
+            if (perfLevel !== 'eco') { c.shadowColor = 'rgba(232,240,250,0.6)'; c.shadowBlur = Math.max(2, 3.5 * U); }
             c.fillStyle = lg(c, 0, top, 0, yb + 6 * U, [0, '#fafcfe', 0.35, '#eef2f7', 0.7, '#dbe3ec', 0.9, '#bfccdc', 1, '#9fb0c6']);
             c.fill();
+            c.shadowBlur = 0; c.shadowColor = 'rgba(0,0,0,0)';
             // зерно: снег не гладкий пластик, а крупинки
             var gp = grainPattern(c);
             c.save();
@@ -4399,6 +4525,14 @@
         trig('aurora');
         trig('sled');
         trig('motion', 'wm_motion_d');
+        if (!window.electronAPI && (('ontouchstart' in window) || navigator.maxTouchPoints > 0)) {
+            S.addParam({
+                component: COMPONENT,
+                param: { name: NS + 'sensor', type: 'button' },
+                field: { name: t('wm_sensor'), description: t('wm_sensor_d') },
+                onChange: function () { Motion.bind(); Motion.askPermission(true); }
+            });
+        }
         trig('sweep');
         trig('gifts', 'wm_gifts_d');
         sel('freq', { rare: t('wm_rare'), normal: t('wm_normal'), often: t('wm_often') }, 'wm_freq_d');
