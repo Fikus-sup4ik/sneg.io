@@ -110,8 +110,8 @@
         wm_plow: { ru: 'Снегоуборщик и пингвины', en: 'Snow plow and penguins', uk: 'Снігоприбиральник і пінгвіни' },
         wm_plow_d: { ru: 'Снегоуборщик чистит только первый ряд постеров, остальные чистят пингвины с лопатами', en: 'The plow clears only the first row of posters, penguins with shovels clear the rest', uk: 'Снігоприбиральник чистить лише перший ряд постерів, решту чистять пінгвіни з лопатами' },
         wm_snowman: { ru: 'Снеговик (лепите сами)', en: 'Snowman (build it yourself)', uk: 'Сніговик (ліпіть самі)' },
-        wm_snowman_d: { ru: 'Зажмите снег на постере или внизу экрана и тяните — покатится ком. Отпустите его у снеговика слева внизу. Готового снеговика нажмите, чтобы нарядить: шапка, шарф, метла. Двойное нажатие — слепить заново. Резко дёрните ком — он полетит в экран', en: 'Press and drag the snow on a poster or at the bottom to roll a snowball, then drop it on the snowman spot at the bottom left. Tap the finished snowman to dress it up: hat, scarf, broom. Double-tap to start over. Flick a snowball to throw it at the screen', uk: 'Затисніть сніг на постері або внизу екрана й тягніть — покотиться грудка. Відпустіть її біля сніговика зліва внизу. Готового сніговика натисніть, щоб вбрати: шапка, шарф, мітла. Подвійне натискання — зліпити заново. Різко смикніть грудку — вона полетить в екран' },
-        wm_hint: { ru: '☃ Зажмите снег на постере и тяните — покатится ком. Отнесите его в левый нижний угол, там будет снеговик. А если резко дёрнуть — снежок полетит в экран!', en: '☃ Press and drag the snow on a poster to roll a snowball. Bring it to the bottom left corner to build a snowman. Flick it and it flies at the screen!', uk: '☃ Затисніть сніг на постері й тягніть — покотиться грудка. Віднесіть її в лівий нижній кут, там буде сніговик. А якщо різко смикнути — сніжка полетить в екран!' },
+        wm_snowman_d: { ru: 'Зажмите снег на постере или внизу экрана и тяните — покатится ком. Отпустите первый ком где угодно — там и будет снеговик; следующие кладите на него. Снеговика можно зажать и перетащить в любое место. Нажмите готового, чтобы нарядить: шапка, шарф, метла. Двойное нажатие — слепить заново. Резко дёрните ком — он полетит в экран', en: 'Press and drag the snow on a poster or at the bottom to roll a snowball. Drop the first ball anywhere and the snowman stands there; put the next balls on top. Hold and drag the snowman to move it anywhere. Tap the finished snowman to dress it up: hat, scarf, broom. Double-tap to start over. Flick a snowball to throw it at the screen', uk: 'Затисніть сніг на постері або внизу екрана й тягніть — покотиться грудка. Відпустіть першу грудку будь-де — там і стоятиме сніговик; наступні кладіть на неї. Сніговика можна затиснути й перетягнути куди завгодно. Натисніть готового, щоб вбрати: шапка, шарф, мітла. Подвійне натискання — зліпити заново. Різко смикніть грудку — вона полетить в екран' },
+        wm_hint: { ru: '☃ Зажмите снег на постере и тяните — покатится ком. Отпустите его где хотите — там начнётся снеговик. А если резко дёрнуть — снежок полетит в экран!', en: '☃ Press and drag the snow on a poster to roll a snowball. Drop it wherever you like to start a snowman. Flick it and it flies at the screen!', uk: '☃ Затисніть сніг на постері й тягніть — покотиться грудка. Відпустіть її де хочете — там почнеться сніговик. А якщо різко смикнути — сніжка полетить в екран!' },
         wm_tree: { ru: 'Ёлка на главном экране', en: 'Christmas tree on home screen', uk: 'Ялинка на головному екрані' },
         wm_garland: { ru: 'Гирлянды', en: 'Garlands', uk: 'Гірлянди' },
         wm_cards: { ru: 'Подсветка карточек', en: 'Card glow', uk: 'Підсвічування карток' },
@@ -977,10 +977,18 @@
             if (hd) { var hr = hd.getBoundingClientRect(); if (hr.height && hr.top < 10) this.headB = Math.max(0, hr.bottom); }
             var act = document.querySelector('.activity--active');
             // первый ряд постеров страницы (его чистит снегоуборщик)
-            var first = (act || document).querySelector(this.selCards), row = null, firstTop = null;
-            if (first) {
-                row = first.closest ? first.closest('.items-line') : null;
-                if (!row) firstTop = first.getBoundingClientRect().top;
+            // первая подборка страницы, какой бы она ни была: обычные постеры или широкие баннеры
+            var row = null, firstTop = null, lines = (act || document).querySelectorAll('.items-line');
+            for (var li = 0; li < lines.length && !row; li++) {
+                var cs = lines[li].querySelectorAll('.card');
+                for (var ci = 0; ci < cs.length; ci++) {
+                    var cw = cs[ci].offsetWidth;
+                    if (cw >= 90 && cs[ci].offsetHeight >= 70) { row = lines[li]; break; }
+                }
+            }
+            if (!row) {
+                var first = (act || document).querySelector(this.selCards);
+                if (first) firstTop = first.getBoundingClientRect().top;
             }
             var add = function (nodes, kind) {
                 for (var i = 0; i < nodes.length && out.length < max; i++) {
@@ -1245,12 +1253,15 @@
             var mh = this.maxH(e), ov = 4 * U, x0 = e.x - ov, w = e.w + ov * 2, y = e.y;
             // снег не лежит полоской сверху, а наползает на постер: нижняя кромка заходит на картинку
             var yb = y + this.drape(e);
-            var hL = s[0] * mh, hR = s[SEG - 1] * mh, r0 = Math.min(w * 0.08, 12 * U);
+            // у краёв снег тоньше: он сползает с углов, середина — самый толстый надув
+            var hL = s[0] * mh * 0.42, hR = s[SEG - 1] * mh * 0.42, r0 = Math.min(w * 0.06, 9 * U);
             // верхний профиль: пухлые подушки снега
             var pts = [], xs = x0 + r0, xw = w - r0 * 2;
             for (k = 0; k < SEG; k++) {
-                var bump = 0.62 + 0.62 * hash(e.seed + k * 7.3);
-                pts.push(xs + xw * k / (SEG - 1), y - s[k] * mh * bump);
+                // естественный надув: плавные волны плюс мелкая неровность, без мультяшных «подушек»
+                var bump = 0.9 + 0.12 * Math.sin(k * 0.9 + e.seed) + 0.07 * (hash(e.seed + k * 7.3) - 0.5);
+                var kk = k / (SEG - 1), tf = Math.min(1, Math.min(kk, 1 - kk) / 0.24), taper = 0.42 + 0.58 * tf * tf * (3 - 2 * tf);
+                pts.push(xs + xw * k / (SEG - 1), y - s[k] * mh * bump * taper);
             }
             var path = function (dy) {
                 c.beginPath();
@@ -1265,28 +1276,32 @@
                 c.quadraticCurveTo(pts[(SEG - 1) * 2], pts[(SEG - 1) * 2 + 1] + dy, xe - r0, pts[(SEG - 1) * 2 + 1] + dy);
                 c.bezierCurveTo(xe + r0 * 0.5, y - hR * 0.55 + dy, xe + r0 * 0.35, yb + dy, xe - r0 * 0.9, yb + 1.5 * U + dy);
                 // нижняя кромка: неровные наплывы на лицевую сторону
-                var n = Math.max(4, Math.round(w / (26 * U)));
+                var n = Math.max(5, Math.round(w / (17 * U)));
                 for (j = n - 1; j >= 0; j--) {
                     var ax = xe - r0 * 0.9 - (w - r0 * 1.8) * (n - 1 - j) / n, bx = ax - (w - r0 * 1.8) / n;
                     var fi = Math.min(SEG - 1, Math.round((bx + ax) / 2 - x0) / w * (SEG - 1) | 0);
-                    var lip = s[fi] * (3 + hash(e.seed + j * 3.1) * 9) * U;
+                    var hh = hash(e.seed + j * 3.1);
+                    var lip = s[fi] * (0.8 + hh * hh * hh * 9) * U;
                     c.bezierCurveTo(ax - (ax - bx) * 0.2, yb + 1.5 * U + lip + dy, bx + (ax - bx) * 0.2, yb + 1.5 * U + lip + dy, bx, yb + 1.5 * U + dy);
                 }
                 c.closePath();
             };
             // мягкая тень на постере
-            path(3 * U);
-            c.fillStyle = 'rgba(10,25,60,0.28)';
+            path(2 * U);
+            c.fillStyle = 'rgba(5,15,35,0.2)';
             c.fill();
             path(0);
             var top = y - mh * 1.15;
-            c.fillStyle = lg(c, 0, top, 0, yb + 6 * U, [0, '#ffffff', 0.5, '#f7faff', 0.78, '#e2ecf8', 1, '#b9cde6']);
+            c.fillStyle = lg(c, 0, top, 0, yb + 6 * U, [0, '#f9fbfd', 0.45, '#eef2f7', 0.75, '#d8e1ec', 1, '#a8b9cf']);
             c.fill();
-            // блик по верхнему краю
+            // зерно: снег не гладкий пластик, а крупинки
+            var gp = grainPattern(c);
             c.save();
             c.clip();
-            c.strokeStyle = 'rgba(255,255,255,0.95)';
-            c.lineWidth = 2.2 * U;
+            if (gp) { c.fillStyle = gp; c.fillRect(x0 - r0, top - 4 * U, w + r0 * 2, yb - top + 20 * U); }
+            // мягкий свет по верхнему краю
+            c.strokeStyle = 'rgba(255,255,255,0.55)';
+            c.lineWidth = 1.3 * U;
             c.beginPath();
             c.moveTo(pts[0], pts[1] + 1.6 * U);
             for (k = 0; k < SEG - 1; k++) {
@@ -1295,19 +1310,22 @@
             }
             c.stroke();
             // голубоватая тень снизу, придаёт объём
-            c.fillStyle = 'rgba(120,150,200,0.22)';
-            c.fillRect(x0 - r0, yb - 1 * U, w + r0 * 2, 12 * U);
+            c.fillStyle = lg(c, 0, yb - 6 * U, 0, yb + 12 * U, [0, 'rgba(110,135,175,0)', 1, 'rgba(110,135,175,0.35)']);
+            c.fillRect(x0 - r0, yb - 6 * U, w + r0 * 2, 18 * U);
             c.restore();
             // сосульки
             for (k = 1; k < SEG - 1; k++) {
-                if (s[k] < 0.65 || hash(e.seed + k * 13.1) < 0.66) continue;
-                var ix = pts[k * 2], il = (6 + hash(e.seed + k) * 12) * U * s[k], iy = yb + 1 * U;
-                c.fillStyle = lg(c, ix, iy, ix, iy + il, [0, 'rgba(225,240,255,0.95)', 1, 'rgba(200,228,255,0.35)']);
+                if (s[k] < 0.7 || hash(e.seed + k * 13.1) < 0.78) continue;
+                // тонкие прозрачные сосульки неровной длины
+                var ix = pts[k * 2] + (hash(e.seed + k * 2.7) - 0.5) * 8 * U, il = (4 + Math.pow(hash(e.seed + k), 2) * 16) * U * s[k], iy = yb + 1 * U, iw = (1 + hash(e.seed + k * 4.1) * 0.9) * U;
+                c.fillStyle = lg(c, ix, iy, ix, iy + il, [0, 'rgba(230,240,252,0.8)', 0.6, 'rgba(205,225,245,0.45)', 1, 'rgba(200,228,255,0.1)']);
                 c.beginPath();
-                c.moveTo(ix - 2.2 * U, iy); c.lineTo(ix + 2.2 * U, iy); c.lineTo(ix + 0.2 * U, iy + il);
+                c.moveTo(ix - iw, iy); c.lineTo(ix + iw, iy);
+                c.quadraticCurveTo(ix + iw * 0.4, iy + il * 0.6, ix + 0.15 * U, iy + il);
+                c.quadraticCurveTo(ix - iw * 0.5, iy + il * 0.5, ix - iw, iy);
                 c.closePath(); c.fill();
-                c.fillStyle = 'rgba(255,255,255,0.9)';
-                c.fillRect(ix - 1 * U, iy, 0.8 * U, il * 0.55);
+                c.fillStyle = 'rgba(255,255,255,0.6)';
+                c.fillRect(ix - iw * 0.4, iy, 0.6 * U, il * 0.45);
             }
             // искорки на снегу
             if (P.glow) {
@@ -1317,9 +1335,8 @@
                     if (tw < 0.55) continue;
                     var gi = Math.floor(g * (SEG - 1));
                     c.globalAlpha = (tw - 0.55) * 2.2;
-                    var sx = pts[gi * 2], sy = pts[gi * 2 + 1] + 3 * U, sr = 2.4 * U;
-                    c.fillRect(sx - sr, sy - 0.4 * U, sr * 2, 0.8 * U);
-                    c.fillRect(sx - 0.4 * U, sy - sr, 0.8 * U, sr * 2);
+                    var sx = pts[gi * 2] + (g - 0.5) * 10 * U, sy = pts[gi * 2 + 1] + (2 + g * 5) * U, sr = 0.9 * U;
+                    c.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
                 }
                 c.globalAlpha = 1;
             }
@@ -2207,15 +2224,34 @@
 
     var SM_KEY = 'wm_snowman2';
 
+    // мелкое зерно снега: крупинки и голубоватые тени, тайлится
+    var GRAIN = null;
+    function grainPattern(c) {
+        if (c.__grain) return c.__grain;
+        if (!GRAIN) {
+            var n = 96, cv = mkCanvas(n, n), g = cv.getContext('2d');
+            for (var i = 0; i < 520; i++) {
+                var v = Math.random();
+                g.fillStyle = v < 0.45 ? 'rgba(120,145,185,' + rnd(0.08, 0.22) + ')' : 'rgba(255,255,255,' + rnd(0.25, 0.7) + ')';
+                var sz = Math.random() < 0.85 ? 1 : 2;
+                g.fillRect((Math.random() * n) | 0, (Math.random() * n) | 0, sz, sz);
+            }
+            GRAIN = cv;
+        }
+        try { c.__grain = c.createPattern(GRAIN, 'repeat'); } catch (e) { c.__grain = null; }
+        return c.__grain;
+    }
+
     function snowBall(c, x, y, r, rot, shadowY) {
         if (shadowY !== undefined) {
             c.fillStyle = 'rgba(40,70,110,0.22)';
             ell(c, x, shadowY, r * 1.05, Math.max(1, r * 0.16), 0); c.fill();
         }
-        c.fillStyle = rg(c, x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r, [0, '#ffffff', 0.55, '#eef5fc', 1, '#b8cde4']);
+        c.fillStyle = rg(c, x - r * 0.3, y - r * 0.45, r * 0.05, x, y, r * 1.02, [0, '#fbfcfe', 0.45, '#eaf0f7', 0.8, '#cfdbe9', 1, '#a9bbd2']);
         circle(c, x, y, r); c.fill();
+        if (r > 8) { var gp = grainPattern(c); if (gp) { c.save(); c.translate(x - rot * r * 0.5, y); c.fillStyle = gp; circle(c, rot * r * 0.5, 0, r); c.fill(); c.restore(); } }
         if (r > 6) {
-            c.strokeStyle = 'rgba(150,175,205,0.35)';
+            c.strokeStyle = 'rgba(140,162,195,0.22)';
             c.lineWidth = Math.max(0.8, r * 0.05);
             c.beginPath();
             for (var i = 0; i < 3; i++) {
@@ -2265,7 +2301,7 @@
     }
 
     var Snowman = {
-        balls: [], decor: { hat: false, scarf: false, broom: false }, moving: [], flying: [],
+        balls: [], decor: { hat: false, scarf: false, broom: false }, moving: [], flying: [], px: null, grab: null,
         loaded: false, tt: 0, faceT: 9, tray: 0, lastTap: -9, blinkT: 3, waveT: -10, hop: 0,
         wob: { a: 0, v: 0, w: 5, z: 0.12 }, hinted: false,
         ITEMS: ['hat', 'scarf', 'broom'],
@@ -2277,11 +2313,14 @@
                 if (s && s.b && s.b.length) {
                     for (var i = 0; i < Math.min(3, s.b.length); i++) this.balls.push(clamp(+s.b[i] || 20, 6, 50));
                     if (s.d) { this.decor.hat = !!s.d.hat; this.decor.scarf = !!s.d.scarf; this.decor.broom = !!s.d.broom; }
+                    if (typeof s.x === 'number' && s.x >= 0 && s.x <= 1) this.px = s.x;
                 }
             } catch (e) { }
         },
-        save: function () { try { window.localStorage.setItem(SM_KEY, JSON.stringify({ b: this.balls, d: this.decor })); } catch (e) { } },
-        X: function () { return Math.max(95 * E.U, E.W * 0.085); },
+        save: function () { try { window.localStorage.setItem(SM_KEY, JSON.stringify({ b: this.balls, d: this.decor, x: this.px })); } catch (e) { } },
+        // снеговик стоит там, куда положили первый ком (доля ширины экрана)
+        clampX: function (x) { var m = Math.max(60 * E.U, (this.balls.length ? this.R(0) : 30 * E.U) + 30 * E.U); return clamp(x, m, E.W - m); },
+        X: function () { return this.px === null ? Math.max(95 * E.U, E.W * 0.085) : this.clampX(this.px * E.W); },
         G: function () { return E.H - 3 * E.U; },
         R: function (i) { return this.balls[i] * E.U; },
         done: function () { return this.balls.length >= 3; },
@@ -2302,19 +2341,23 @@
             var p = this.R(n - 1);
             return clamp(r, p * 0.5, p * 0.86);
         },
-        target: function (r) {
+        target: function (r, x) {
             var n = this.balls.length;
             if (n >= 3) return null;
             var er = this.expect(r);
+            // первый ком: снеговик начнётся прямо под ним
+            if (n === 0) return { x: this.clampX(x === undefined ? this.X() : x), y: this.G() - er, r: er };
             return { x: this.X(), y: this.center(n, er), r: er };
         },
         accepts: function (x, y, r) {
             if (!C.snowman || this.done()) return false;
+            if (!this.balls.length) return r >= 12 * E.U;
             var tg = this.target(r), dx = x - tg.x, dy = y - tg.y;
             return Math.sqrt(dx * dx + dy * dy) < Math.max(80 * E.U, tg.r * 2.1);
         },
         add: function (r, x, y) {
-            var tg = this.target(r);
+            var tg = this.target(r, x);
+            if (!this.balls.length) this.px = tg.x / E.W;
             this.balls.push(tg.r / E.U);
             this.moving.push({ i: this.balls.length - 1, x0: x, y0: y, t: 0 });
             if (this.done()) { this.faceT = -0.5; this.tray = 10; }
@@ -2356,11 +2399,27 @@
             if (x < X - r0 * 1.3 || x > X + r0 * 1.3 || y < top || y > this.G() + 4 * U) return false;
             // двойное нажатие — рассыпать и слепить заново
             if (this.tt - this.lastTap < 0.4) { this.lastTap = -9; this.crumble(); return true; }
+            this.grab = { x0: x, X0: X, moved: false };
             this.lastTap = this.tt;
             this.wob.v += (x < X ? 2 : -2);
             if (this.done()) { this.waveT = this.tt; this.hop = 0.4; this.tray = 7; }
             Sound.crunch(1);
             return true;
+        },
+        // перетаскивание: зажать снеговика и вести в сторону
+        dragTo: function (x) {
+            var g = this.grab;
+            if (!g) return;
+            if (!g.moved && Math.abs(x - g.x0) < 12 * E.U) return;
+            if (!g.moved) { g.moved = true; this.tray = 0; }
+            var nx = this.clampX(g.X0 + x - g.x0), old = this.X();
+            this.px = nx / E.W;
+            this.wob.v += clamp((nx - old) * 0.02, -1.2, 1.2);
+            if (Math.random() < Math.abs(nx - old) * 0.05) Parts.puff(nx + rnd(-1, 1) * this.R(0), this.G(), rnd(-50, 50) * E.U, -rnd(20, 60) * E.U, rnd(1.5, 2.8) * E.U);
+        },
+        drop: function () {
+            if (this.grab && this.grab.moved) { this.save(); Sound.crunch(1); }
+            this.grab = null;
         },
         update: function (dt) {
             this.load();
@@ -2409,7 +2468,8 @@
         // пунктирный круг: куда нести ком
         ghost: function (c) {
             if (!Roll.on || this.done()) return;
-            var tg = this.target(Roll.r), near = this.accepts(Roll.bx, Roll.by, Roll.r), U = E.U;
+            var tg = this.target(Roll.r, Roll.bx), near = this.accepts(Roll.bx, Roll.by, Roll.r), U = E.U;
+            if (!this.balls.length && !near) return;
             c.save();
             c.globalAlpha = near ? 0.95 : 0.45 + 0.25 * Math.sin(E.t * 5);
             c.strokeStyle = near ? '#ffd76a' : '#ffffff';
@@ -2941,7 +3001,7 @@
 
     var Convoy = {
         on: false, x: 0, y: 0, pile: 0, t: 0, check: 4, smokeAcc: 0, topY: null, hop: 0,
-        S: function () { return Math.max(0.42, E.U * 0.5); },
+        S: function () { return Math.max(0.62, E.U * 0.78); },
         // только первый ряд постеров страницы, и только когда он виден
         row: function () {
             var list = Caps.list, best = null, items = [], U = E.U;
@@ -4012,7 +4072,7 @@
                 onUI = !!tg.closest('.selector');
             }
             if (C.garland !== 'off' && Garland.hit(x, y)) return true;
-            if (Snowman.hit(x, y)) return true;
+            if (Snowman.hit(x, y)) { if (Snowman.grab) this.drag = 'sm'; return true; }
             if (C.snowman && Loose.hit(x, y, touch)) { this.drag = 'roll'; return true; }
             if (Mini.hit(x, y) || Peng.hit(x, y) || Convoy.hit(x, y) || Sled.hit(x, y) || Tree.hit(x, y)) return true;
             if (C.snowman && C.accum && (Caps.snowAt(x, y) || Accum.snowAt(x, y))) { Roll.begin(x, y, 0, touch); this.drag = 'roll'; return true; }
@@ -4021,10 +4081,12 @@
         },
         move: function (x, y) {
             if (this.drag === 'roll') Roll.move(x, y);
+            else if (this.drag === 'sm') Snowman.dragTo(x);
             else if (this.drag === 'frost') Frost.pointer(x, y, 'move');
         },
         up: function (x, y) {
             if (this.drag === 'roll') Roll.end(x, y);
+            else if (this.drag === 'sm') Snowman.drop();
             else if (this.drag === 'frost') Frost.pointer(x, y, 'up');
         },
         // встряхивание пальцем: быстро провести по экрану влево-вправо-влево.
