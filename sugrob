@@ -1288,25 +1288,25 @@
         // весь снег с постера взрывается россыпью комочков и сыплется на страницу фильма
         explode: function (e) {
             var U = E.U, eco = perfLevel === 'eco', mh = this.maxH(e), k;
-            var amount = Math.max(0.6, this.avg(e)), N = Math.round((eco ? 26 : 70) * amount), P2 = eco ? 18 : 46;
+            var amount = Math.max(0.8, this.avg(e)), N = Math.round((eco ? 40 : 140) * amount), P2 = eco ? 24 : 80;
             for (k = 0; k < N; k++) {
                 var f = Math.random(), px = e.x + e.w * f, sv = e.segs[Math.min(SEG - 1, Math.round(f * (SEG - 1)))];
                 var py = e.y - Math.max(0.3, sv) * mh * rnd(0.2, 0.8);
                 // веером вверх и в стороны, потом медленно оседает на страницу фильма
-                var vx = (f - 0.5) * rnd(600, 1300) * U + rnd(-160, 160) * U, vy = -rnd(220, 560) * U;
-                var r = rnd(4.5, 10.5) * U * (0.75 + amount * 0.4);
+                var vx = (f - 0.5) * rnd(600, 1300) * U + rnd(-160, 160) * U, vy = -rnd(260, 620) * U;
+                var r = rnd(5.5, 13.5) * U * (0.75 + amount * 0.4);
                 var q = Parts.clump(px, py, vx, vy, r, e, true);
-                if (q) { q.g = rnd(620, 820) * U; q.drag = rnd(0.7, 1.1); q.max = 8; }
+                if (q) { q.g = rnd(430, 640) * U; q.drag = rnd(0.9, 1.3); q.max = 9; }
             }
             for (k = 0; k < P2; k++) {
                 var fx = Math.random(), pu = Parts.puff(e.x + e.w * fx, e.y - rnd(0, mh * 0.6), (fx - 0.5) * rnd(300, 800) * U, -rnd(200, 600) * U, rnd(2.2, 4.8) * U);
-                if (pu) { pu.max = rnd(1.2, 2.2); pu.drag = 1.2; pu.g = 220 * U; }
+                if (pu) { pu.max = rnd(1.8, 3); pu.drag = 1.2; pu.g = 180 * U; }
             }
             for (k = 0; k < SEG; k++) e.segs[k] = 0;
             Sound.crunch(3);
         },
         avalanche: function (comp) {
-            var U = E.U, eco = perfLevel === 'eco', B = eco ? 30 : 90, budget = B, main = this.focus;
+            var U = E.U, eco = perfLevel === 'eco', B = eco ? 30 : 110, budget = B, main = this.focus;
             // постер, на который нажали (он уже мог уйти из списка — новая страница открылась раньше)
             if (this.pressed && now() - this.pressT < 2500) { main = this.pressed; main.x = this.pressPos.x; main.y = this.pressPos.y; }
             else if (this.lastFoc && now() - this.lastFoc.t < 4000) { main = this.lastFoc.e; main.x = this.lastFoc.x; main.y = this.lastFoc.y; }
@@ -1316,13 +1316,13 @@
             if (main) { var mi = order.indexOf(main); if (mi > 0) { order.splice(mi, 1); order.unshift(main); } }
             for (var i = 0; i < order.length; i++) {
                 var e = order[i], k, isMain = e === main;
-                var vis = isMain && e.a > 0.3 && e.x < E.W && e.x + e.w > 0 && e.y < E.H && e.y > 0;
+                var vis = comp === 'full' && e.a > 0.3 && e.x < E.W && e.x + e.w > 0 && e.y < E.H && e.y > 0;
                 if (isMain) { for (k = 0; k < SEG; k++) e.segs[k] = 0; continue; }
                 if (vis) {
-                    var mh = this.maxH(e), step = isMain ? 1 : 3;
+                    var mh = this.maxH(e), step = isMain ? 1 : 2;
                     for (k = 0; k < SEG; k += step) {
                         var sv = e.segs[k];
-                        if (sv < 0.2 || budget <= 0) continue;
+                        if (sv < 0.12 || budget <= 0) continue;
                         budget--;
                         var px = e.x + e.w * k / (SEG - 1) + rnd(-4, 4) * U;
                         Parts.clump(px, e.y - sv * mh * 0.45, rnd(-50, 50) * U, rnd(-120, 20) * U, clamp(sv * mh * (isMain ? 0.5 : 0.38), 3 * U, 12 * U), e);
@@ -1798,7 +1798,7 @@
 
     var CONFETTI = ['#ffcc4d', '#ff4d5e', '#4aa8ff', '#ffffff', '#7fe8ff', '#7dffb0'];
     var Parts = {
-        pool: [], cursor: 0, size: 560, nClump: 0,
+        pool: [], cursor: 0, size: 720, nClump: 0,
         init: function () {
             this.pool = [];
             for (var i = 0; i < this.size; i++) this.pool.push({ on: false });
@@ -1830,7 +1830,7 @@
         },
         // ком снега: падает с ускорением и остаётся там, куда упал (на постере ниже или в сугробе)
         clump: function (x, y, vx, vy, r, src, big) {
-            if (this.nClump >= (perfLevel === 'eco' ? 30 : 90) * (big ? 1.8 : 1)) return;
+            if (this.nClump >= (perfLevel === 'eco' ? 30 : 90) * (big ? 2.6 : 1)) return;
             var p = this.get(); if (!p) return;
             this.nClump++;
             p.gen = 0;
@@ -1954,12 +1954,12 @@
      * ==================================================================== */
 
     var Sched = {
-        santa: 25, sled: 55,
+        santa: 12, sled: 55,
         update: function (dt) {
             var m = FREQ_MUL[C.freq] || 1;
             this.santa -= dt; this.sled -= dt;
             if (this.santa <= 0) {
-                this.santa = rnd(120, 220) * m;
+                this.santa = rnd(45, 90) * m;
                 if (C.santa && !Santa.on) Santa.start();
             }
             if (this.sled <= 0) {
@@ -4304,19 +4304,19 @@
         // Нужно там, где браузер не даёт датчик движения (страница по http).
         gesture: function (x) {
             var tn = now(), g = this.gs;
-            if (!g || tn - g.t > 250) { this.gs = { x: x, t: tn, dir: 0, n: 0, t0: tn }; return; }
+            if (!g || tn - g.t > 350) { this.gs = { x: x, t: tn, dir: 0, n: 0, t0: tn }; return; }
             var dts = (tn - g.t) / 1000;
             if (dts <= 0) return;
             var vx = (x - g.x) / dts;
             g.x = x; g.t = tn;
-            if (Math.abs(vx) < 900) return;
+            if (Math.abs(vx) < 550) return;
             var d = vx > 0 ? 1 : -1;
             if (g.dir && d !== g.dir) {
-                if (tn - g.t0 > 900) { g.n = 0; g.t0 = tn; }
+                if (tn - g.t0 > 1300) { g.n = 0; g.t0 = tn; }
                 g.n++;
             }
             g.dir = d;
-            if (g.n >= 2) { g.n = 0; g.t0 = tn; Motion.fingerShake(d); }
+            if (g.n >= 1) { g.n = 0; g.t0 = tn; Motion.fingerShake(d); }
         }
     };
 
